@@ -51,6 +51,8 @@ import nl.vliegendaapje.boodschappie.data.Codes
 import nl.vliegendaapje.boodschappie.data.Todo
 import nl.vliegendaapje.boodschappie.data.TodoDates
 import nl.vliegendaapje.boodschappie.data.TodoList
+import nl.vliegendaapje.boodschappie.data.TodoImport
+import androidx.compose.ui.platform.LocalClipboardManager
 import java.time.LocalDate
 
 // ---------------------------------------------------------------- wissel Boodschappen / To-do
@@ -82,6 +84,7 @@ private sealed interface TodoDialog {
     data object Join : TodoDialog
     data class Share(val list: TodoList) : TodoDialog
     data object ShareChooser : TodoDialog
+    data object Paste : TodoDialog
     data class Rename(val list: TodoList) : TodoDialog
     data class Delete(val list: TodoList) : TodoDialog
     data class Leave(val list: TodoList) : TodoDialog
@@ -154,6 +157,7 @@ fun TodoScreen(vm: TodoViewModel, mode: String, onMode: (String) -> Unit, onOpen
                         DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
                             DropdownMenuItem(text = { Text("Nieuwe to-do-lijst") }, onClick = { menuOpen = false; dialog = TodoDialog.New })
                             DropdownMenuItem(text = { Text("Meedoen met een code") }, onClick = { menuOpen = false; dialog = TodoDialog.Join })
+                            DropdownMenuItem(text = { Text("Lijst plakken…") }, onClick = { menuOpen = false; dialog = TodoDialog.Paste })
                             if (selectedList == null && lists.isNotEmpty()) {
                                 DropdownMenuItem(text = { Text("Lijst delen…") }, onClick = {
                                     menuOpen = false
@@ -313,6 +317,12 @@ fun TodoScreen(vm: TodoViewModel, mode: String, onMode: (String) -> Unit, onOpen
         )
         TodoDialog.Join -> JoinDialog(onJoin = { vm.join(it); dialog = null }, onDismiss = { dialog = null })
         is TodoDialog.Share -> ShareDialog(d.list, context, onDismiss = { dialog = null })
+        TodoDialog.Paste -> PasteDialog(
+            lists = lists,
+            initialTarget = target,
+            onAdd = { lines, code -> vm.addMany(lines, code); dialog = null },
+            onDismiss = { dialog = null },
+        )
         TodoDialog.ShareChooser -> AlertDialog(
             onDismissRequest = { dialog = null },
             title = { Text("Welke lijst wil je delen?") },
@@ -687,6 +697,68 @@ private fun ShareDialog(list: TodoList, context: Context, onDismiss: () -> Unit)
             TextButton(onClick = { shareTodoList(context, list); onDismiss() }) { Icon(Icons.Filled.Share, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text("Delen") }
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Sluiten") } },
+    )
+}
+
+@Composable
+private fun PasteDialog(
+    lists: List<TodoList>,
+    initialTarget: String?,
+    onAdd: (List<TodoImport.Line>, String?) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val clipboard = LocalClipboardManager.current
+    var text by remember {
+        val clip = clipboard.getText()?.text.orEmpty()
+        mutableStateOf(if (clip.lines().count { it.isNotBlank() } >= 2) clip else "")
+    }
+    var target by remember { mutableStateOf(initialTarget) }
+    val lines = remember(text) { TodoImport.parse(text) }
+    val highCount = lines.count { it.high }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Lijst plakken") },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState())) {
+                Text(
+                    "Plak een lijstje: elke regel wordt een taak. Een kopje als \"Prioriteit:\" maakt wat eronder staat hoog, \"Niet prioriteit:\" maakt het laag.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Spacer(Modifier.height(10.dp))
+                OutlinedTextField(
+                    value = text,
+                    onValueChange = { text = it },
+                    placeholder = { Text("Prioriteit:\n- …\n\nNiet prioriteit:\n- …") },
+                    minLines = 6,
+                    maxLines = 12,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                if (lines.isNotEmpty()) {
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        "🔥 $highCount hoog  ·  📋 ${lines.size - highCount} laag",
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.primary,
+                    )
+                }
+                if (lists.size > 1) {
+                    Spacer(Modifier.height(10.dp))
+                    Text("Naar lijst:", style = MaterialTheme.typography.labelMedium)
+                    LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        items(lists, key = { it.code }) { l ->
+                            FilterChip(selected = target == l.code, onClick = { target = l.code }, label = { Text(l.name) })
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = { onAdd(lines, target) }, enabled = lines.isNotEmpty()) {
+                Text(if (lines.isEmpty()) "Toevoegen" else "${lines.size} toevoegen")
+            }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Annuleren") } },
     )
 }
 

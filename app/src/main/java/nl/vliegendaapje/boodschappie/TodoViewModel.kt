@@ -29,6 +29,7 @@ import nl.vliegendaapje.boodschappie.data.Codes
 import nl.vliegendaapje.boodschappie.data.JoinResult
 import nl.vliegendaapje.boodschappie.data.Todo
 import nl.vliegendaapje.boodschappie.data.TodoDates
+import nl.vliegendaapje.boodschappie.data.TodoImport
 import nl.vliegendaapje.boodschappie.data.TodoList
 import nl.vliegendaapje.boodschappie.data.TodoRepo
 import nl.vliegendaapje.boodschappie.widget.WidgetRefresher
@@ -167,6 +168,28 @@ class TodoViewModel(app: Application) : AndroidViewModel(app) {
             select(code)
         }
         repo.add(code, p.title, p.high ?: high, p.due ?: due, myName)
+    }
+
+    /** Geplakte lijst in één keer toevoegen; slaat taken over die al open op de lijst staan. */
+    fun addMany(lines: List<TodoImport.Line>, listCode: String?) = viewModelScope.launch {
+        if (lines.isEmpty()) return@launch
+        var code = listCode?.takeIf { c -> lists.value.any { it.code == c } } ?: effectiveTarget()
+        if (code == null) {
+            code = runCatching { repo.createList("To-do") }.getOrNull() ?: run {
+                message.value = "Lijst maken lukte niet. Heb je internet?"; return@launch
+            }
+            select(code)
+        }
+        val existing = items.value.filter { it.listCode == code && !it.done }.map { it.title.trim().lowercase() }.toHashSet()
+        var added = 0
+        var skipped = 0
+        for (l in lines) {
+            if (!existing.add(l.title.trim().lowercase())) { skipped++; continue }
+            repo.add(code, l.title, l.high, l.due, myName)
+            added++
+        }
+        message.value = "$added ${if (added == 1) "taak" else "taken"} toegevoegd" +
+            if (skipped > 0) " ($skipped stond${if (skipped == 1) "" else "en"} er al op)" else ""
     }
 
     fun toggle(t: Todo) {
