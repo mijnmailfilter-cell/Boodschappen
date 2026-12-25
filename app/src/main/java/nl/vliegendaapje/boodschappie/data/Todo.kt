@@ -127,6 +127,11 @@ object TodoDates {
 }
 
 class TodoRepo {
+    /** Wordt aangeroepen als de server een schrijfactie weigert (anders gaat dat stil mis). */
+    var onError: ((Exception) -> Unit)? = null
+    private fun <T> com.google.android.gms.tasks.Task<T>.report(): com.google.android.gms.tasks.Task<T> =
+        addOnFailureListener { e -> onError?.invoke(e) }
+
     private val db = FirebaseFirestore.getInstance()
     private val auth = FirebaseAuth.getInstance()
 
@@ -220,20 +225,20 @@ class TodoRepo {
     }
 
     fun rename(code: String, name: String) {
-        list(code).update("name", name)
+        list(code).update("name", name).report()
     }
 
     /** Verwijdert de lijst voor iedereen (eerst de taken, dan de lijst; in één batch). */
     fun deleteList(code: String, itemIds: List<String>) {
         val refs = itemIds.map { items(code).document(it) }
         refs.chunked(400).dropLast(1).forEach { chunk ->
-            val b = db.batch(); chunk.forEach { b.delete(it) }; b.commit()
+            val b = db.batch(); chunk.forEach { b.delete(it) }; b.commit().report()
         }
         val last = refs.chunked(400).lastOrNull() ?: emptyList()
         val b = db.batch()
         last.forEach { b.delete(it) }
         b.delete(list(code))
-        b.commit()
+        b.commit().report()
     }
 
     // ---------- taken ----------
@@ -247,12 +252,12 @@ class TodoRepo {
         val ref = items(code).document()
         val now = System.currentTimeMillis()
         val t = Todo(ref.id, code, title, high, due, false, 0, now, uid() ?: "", byName, now)
-        ref.set(map(t))
+        ref.set(map(t)).report()
         return t
     }
 
     fun restore(t: Todo) {
-        items(t.listCode).document(t.id).set(map(t))
+        items(t.listCode).document(t.id).set(map(t)).report()
     }
 
     fun restoreAll(list: List<Todo>) {
@@ -260,13 +265,13 @@ class TodoRepo {
             todos.chunked(400).forEach { chunk ->
                 val b = db.batch()
                 chunk.forEach { b.set(items(code).document(it.id), map(it)) }
-                b.commit()
+                b.commit().report()
             }
         }
     }
 
     fun update(code: String, id: String, fields: Map<String, Any>) {
-        items(code).document(id).update(fields)
+        items(code).document(id).update(fields).report()
     }
 
     fun delete(list: List<Todo>) {
@@ -274,7 +279,7 @@ class TodoRepo {
             todos.chunked(400).forEach { chunk ->
                 val b = db.batch()
                 chunk.forEach { b.delete(items(code).document(it.id)) }
-                b.commit()
+                b.commit().report()
             }
         }
     }

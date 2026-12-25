@@ -23,12 +23,14 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import nl.vliegendaapje.boodschappie.MainViewModel
+import nl.vliegendaapje.boodschappie.TodoViewModel
 import nl.vliegendaapje.boodschappie.data.Codes
 import nl.vliegendaapje.boodschappie.data.ShopList
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun SettingsScreen(vm: MainViewModel, code: String, onBack: () -> Unit, onLeave: () -> Unit) {
+fun SettingsScreen(vm: MainViewModel, todoVm: TodoViewModel, code: String, onBack: () -> Unit, onLeave: () -> Unit) {
+    val todoLists by todoVm.lists.collectAsStateWithLifecycle()
     val lists by vm.lists.collectAsStateWithLifecycle()
     val myName by vm.myName.collectAsStateWithLifecycle()
     val notify by vm.notify.collectAsStateWithLifecycle()
@@ -71,7 +73,7 @@ fun SettingsScreen(vm: MainViewModel, code: String, onBack: () -> Unit, onLeave:
                 modifier = Modifier.fillMaxWidth(),
             ) {
                 Column(Modifier.padding(20.dp)) {
-                    Text("Jullie koppelcode", style = MaterialTheme.typography.labelLarge)
+                    Text("🛒  Koppelcode boodschappen", style = MaterialTheme.typography.labelLarge)
                     Spacer(Modifier.height(6.dp))
                     Text(
                         pretty,
@@ -133,6 +135,50 @@ fun SettingsScreen(vm: MainViewModel, code: String, onBack: () -> Unit, onLeave:
                     Icon(Icons.Filled.Add, null, Modifier.size(18.dp))
                     Spacer(Modifier.width(6.dp))
                     Text("Nieuwe lijst")
+                }
+            }
+
+            Spacer(Modifier.height(28.dp))
+            Text("✅  To-do-lijsten", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+            Spacer(Modifier.height(4.dp))
+            Text(
+                "Elke to-do-lijst heeft een eigen code. Wie mee wil doen, kiest bij To-do ⋮ → \"Meedoen met een code\".",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Spacer(Modifier.height(8.dp))
+            Card(
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLowest),
+                shape = MaterialTheme.shapes.large,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                if (todoLists.isEmpty()) {
+                    Text(
+                        "Nog geen to-do-lijsten. Maak er een bij To-do (bovenin wisselen).",
+                        style = MaterialTheme.typography.bodyMedium,
+                        modifier = Modifier.padding(16.dp),
+                    )
+                }
+                todoLists.forEach { l ->
+                    ListItem(
+                        headlineContent = { Text(l.name) },
+                        supportingContent = {
+                            Text(
+                                Codes.pretty(l.code) + if (l.members.size > 1) "  ·  ${l.members.size} personen" else "  ·  alleen jij",
+                                fontFamily = FontFamily.Monospace,
+                            )
+                        },
+                        trailingContent = {
+                            Row {
+                                IconButton(onClick = {
+                                    clipboard.setText(AnnotatedString(Codes.pretty(l.code)))
+                                    Toast.makeText(context, "Code gekopieerd", Toast.LENGTH_SHORT).show()
+                                }) { Text("📋") }
+                                IconButton(onClick = { shareTodoList(context, l) }) { Icon(Icons.Filled.Share, "Delen") }
+                            }
+                        },
+                        colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surfaceContainerLowest),
+                    )
                 }
             }
 

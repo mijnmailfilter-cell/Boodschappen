@@ -6,6 +6,7 @@ import android.content.Intent
 import android.widget.Toast
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -80,6 +81,7 @@ private sealed interface TodoDialog {
     data object New : TodoDialog
     data object Join : TodoDialog
     data class Share(val list: TodoList) : TodoDialog
+    data object ShareChooser : TodoDialog
     data class Rename(val list: TodoList) : TodoDialog
     data class Delete(val list: TodoList) : TodoDialog
     data class Leave(val list: TodoList) : TodoDialog
@@ -147,11 +149,26 @@ fun TodoScreen(vm: TodoViewModel, mode: String, onMode: (String) -> Unit, onOpen
                 title = { ModeSwitch(mode, onMode) },
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background),
                 actions = {
+                    if (lists.isNotEmpty()) {
+                        IconButton(onClick = {
+                            dialog = when {
+                                selectedList != null -> TodoDialog.Share(selectedList)
+                                lists.size == 1 -> TodoDialog.Share(lists[0])
+                                else -> TodoDialog.ShareChooser
+                            }
+                        }) { Icon(Icons.Filled.Share, "Lijst delen") }
+                    }
                     Box {
                         IconButton(onClick = { menuOpen = true }) { Icon(Icons.Filled.MoreVert, "Menu") }
                         DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
                             DropdownMenuItem(text = { Text("Nieuwe to-do-lijst") }, onClick = { menuOpen = false; dialog = TodoDialog.New })
                             DropdownMenuItem(text = { Text("Meedoen met een code") }, onClick = { menuOpen = false; dialog = TodoDialog.Join })
+                            if (selectedList == null && lists.isNotEmpty()) {
+                                DropdownMenuItem(text = { Text("Lijst delen…") }, onClick = {
+                                    menuOpen = false
+                                    dialog = if (lists.size == 1) TodoDialog.Share(lists[0]) else TodoDialog.ShareChooser
+                                })
+                            }
                             if (selectedList != null) {
                                 HorizontalDivider()
                                 DropdownMenuItem(text = { Text("\"${selectedList.name}\" delen") }, onClick = { menuOpen = false; dialog = TodoDialog.Share(selectedList) })
@@ -305,6 +322,22 @@ fun TodoScreen(vm: TodoViewModel, mode: String, onMode: (String) -> Unit, onOpen
         )
         TodoDialog.Join -> JoinDialog(onJoin = { vm.join(it); dialog = null }, onDismiss = { dialog = null })
         is TodoDialog.Share -> ShareDialog(d.list, context, onDismiss = { dialog = null })
+        TodoDialog.ShareChooser -> AlertDialog(
+            onDismissRequest = { dialog = null },
+            title = { Text("Welke lijst wil je delen?") },
+            text = {
+                Column {
+                    lists.forEach { l ->
+                        ListItem(
+                            headlineContent = { Text(l.name) },
+                            supportingContent = { Text("Code " + Codes.pretty(l.code)) },
+                            modifier = Modifier.combinedClickableCompat { dialog = TodoDialog.Share(l) },
+                        )
+                    }
+                }
+            },
+            confirmButton = { TextButton(onClick = { dialog = null }) { Text("Sluiten") } },
+        )
         is TodoDialog.Rename -> NameDialog(
             title = "Lijst hernoemen", initial = d.list.name, confirm = "Opslaan",
             onConfirm = { vm.rename(d.list.code, it); dialog = null }, onDismiss = { dialog = null },
@@ -628,6 +661,18 @@ private fun EditTitle(text: String) {
 
 // ---------------------------------------------------------------- delen / meedoen
 
+fun shareTodoList(context: Context, list: TodoList) {
+    val pretty = Codes.pretty(list.code)
+    val send = Intent(Intent.ACTION_SEND).apply {
+        type = "text/plain"
+        putExtra(Intent.EXTRA_TEXT, "Doe mee met mijn to-do-lijst \"${list.name}\" in Boodschappie! Kies bij To-do \"Meedoen met een code\" en vul in: $pretty")
+    }
+    context.startActivity(Intent.createChooser(send, "Code delen"))
+}
+
+private fun Modifier.combinedClickableCompat(onClick: () -> Unit): Modifier =
+    this.then(Modifier.clickable(onClick = onClick))
+
 @Composable
 private fun ShareDialog(list: TodoList, context: Context, onDismiss: () -> Unit) {
     val pretty = Codes.pretty(list.code)
@@ -648,14 +693,7 @@ private fun ShareDialog(list: TodoList, context: Context, onDismiss: () -> Unit)
             }
         },
         confirmButton = {
-            TextButton(onClick = {
-                val send = Intent(Intent.ACTION_SEND).apply {
-                    type = "text/plain"
-                    putExtra(Intent.EXTRA_TEXT, "Doe mee met mijn to-do-lijst \"${list.name}\" in Boodschappie! Kies bij To-do \"Meedoen met een code\" en vul in: $pretty")
-                }
-                context.startActivity(Intent.createChooser(send, "Code delen"))
-                onDismiss()
-            }) { Icon(Icons.Filled.Share, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text("Delen") }
+            TextButton(onClick = { shareTodoList(context, list); onDismiss() }) { Icon(Icons.Filled.Share, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text("Delen") }
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Sluiten") } },
     )

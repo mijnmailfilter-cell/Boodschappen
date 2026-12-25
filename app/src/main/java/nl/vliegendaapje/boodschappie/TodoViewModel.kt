@@ -4,6 +4,7 @@ import android.app.Application
 import android.content.Context
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.google.firebase.firestore.FirebaseFirestoreException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -46,6 +47,15 @@ class TodoViewModel(app: Application) : AndroidViewModel(app) {
     /** Doellijst voor het snelle venster vanaf de widget. */
     var quickTarget: String? = null
 
+    private fun friendly(e: Throwable): String =
+        if (e is FirebaseFirestoreException && e.code == FirebaseFirestoreException.Code.PERMISSION_DENIED)
+            "Geen toegang tot de to-do-lijst. Staan de nieuwe Firestore-regels er goed in? (Firestore → Rules → Publish)"
+        else "Opslaan lukte niet: ${e.message ?: "onbekende fout"}"
+
+    init {
+        repo.onError = { e -> message.value = friendly(e) }
+    }
+
     private val myName: String get() = prefs.getString(MainViewModel.KEY_NAME, "") ?: ""
 
     val lists: StateFlow<List<TodoList>> =
@@ -53,7 +63,7 @@ class TodoViewModel(app: Application) : AndroidViewModel(app) {
             val uid = repo.ensureSignedIn()
             emitAll(repo.listsFlow(uid))
         }
-            .catch { emit(emptyList()) }
+            .catch { e -> message.value = friendly(e); emit(emptyList()) }
             .map { l -> l.sortedBy { it.createdAt } }
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
@@ -62,7 +72,7 @@ class TodoViewModel(app: Application) : AndroidViewModel(app) {
             .distinctUntilChanged()
             .flatMapLatest { codes ->
                 if (codes.isEmpty()) flowOf(emptyList<Todo>())
-                else combine(codes.map { c -> repo.itemsFlow(c).catch { emit(emptyList()) } }) { arr ->
+                else combine(codes.map { c -> repo.itemsFlow(c).catch { e -> message.value = friendly(e); emit(emptyList()) } }) { arr ->
                     arr.toList().flatten()
                 }
             }
@@ -106,7 +116,7 @@ class TodoViewModel(app: Application) : AndroidViewModel(app) {
             val code = repo.createList(name.trim().ifEmpty { "To-do" })
             select(code)
         } catch (e: Exception) {
-            message.value = "Lijst maken lukte niet. Heb je internet?"
+            message.value = if (e is FirebaseFirestoreException) friendly(e) else "Lijst maken lukte niet. Heb je internet?"
         } finally {
             busy.value = false
         }

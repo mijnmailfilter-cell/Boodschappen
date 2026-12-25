@@ -80,6 +80,7 @@ fun App(vm: MainViewModel = viewModel(), todoVm: TodoViewModel = viewModel()) {
             BackHandler { showSettings = false }
             SettingsScreen(
                 vm = vm,
+                todoVm = todoVm,
                 code = code,
                 onBack = { showSettings = false },
                 onLeave = { showSettings = false; vm.leave() },
