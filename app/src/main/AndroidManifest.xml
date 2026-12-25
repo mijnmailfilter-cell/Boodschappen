@@ -40,6 +40,27 @@
             android:theme="@style/Theme.Boodschappie.Overlay"
             android:windowSoftInputMode="adjustResize|stateAlwaysVisible" />
 
+        <activity
+            android:name=".QuickTodoActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:taskAffinity=""
+            android:launchMode="singleTask"
+            android:theme="@style/Theme.Boodschappie.Overlay"
+            android:windowSoftInputMode="adjustResize|stateAlwaysVisible" />
+
+        <receiver
+            android:name=".widget.TodoWidgetReceiver"
+            android:exported="true"
+            android:label="Boodschappie To-do">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/todo_widget_info" />
+        </receiver>
+
         <receiver
             android:name=".widget.BoodschappieWidgetReceiver"
             android:exported="true"

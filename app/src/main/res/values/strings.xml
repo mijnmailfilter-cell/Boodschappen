@@ -1,4 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="widget_description">Je boodschappenlijst, met snel toevoegen en inspreken</string>
+    <string name="todo_widget_description">Je to-do-lijsten, met hoge en lage prioriteit</string>
 </resources>

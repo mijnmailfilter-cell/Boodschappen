@@ -71,19 +71,19 @@ import nl.vliegendaapje.boodschappie.data.Repo
 import nl.vliegendaapje.boodschappie.data.ShopList
 
 private val KEY_LIST = stringPreferencesKey("widget_list")
-private val KEY_REV = longPreferencesKey("widget_rev")
+internal val KEY_REV = longPreferencesKey("widget_rev")
 private val P_ITEM = ActionParameters.Key<String>("item")
 private val P_CHECKED = ActionParameters.Key<Boolean>("checked")
 private val P_LIST = ActionParameters.Key<String>("list")
 
 // kleuren (dag / nacht)
-private val cBg = ColorProvider(day = Color(0xFFF4F9F4), night = Color(0xFF151B17))
-private val cCard = ColorProvider(day = Color(0xFFFFFFFF), night = Color(0xFF222A25))
-private val cPrimary = ColorProvider(day = Color(0xFF2E7D5B), night = Color(0xFF8DD9B1))
-private val cText = ColorProvider(day = Color(0xFF171D19), night = Color(0xFFDFE4DF))
-private val cDim = ColorProvider(day = Color(0xFF6B776F), night = Color(0xFF9AA59D))
-private val cChip = ColorProvider(day = Color(0xFFB7EFD2), night = Color(0xFF0F5134))
-private val cWhite = ColorProvider(day = Color.White, night = Color.White)
+internal val cBg = ColorProvider(day = Color(0xFFF4F9F4), night = Color(0xFF151B17))
+internal val cCard = ColorProvider(day = Color(0xFFFFFFFF), night = Color(0xFF222A25))
+internal val cPrimary = ColorProvider(day = Color(0xFF2E7D5B), night = Color(0xFF8DD9B1))
+internal val cText = ColorProvider(day = Color(0xFF171D19), night = Color(0xFFDFE4DF))
+internal val cDim = ColorProvider(day = Color(0xFF6B776F), night = Color(0xFF9AA59D))
+internal val cChip = ColorProvider(day = Color(0xFFB7EFD2), night = Color(0xFF0F5134))
+internal val cWhite = ColorProvider(day = Color.White, night = Color.White)
 
 private val initialColors = listOf(
     Color(0xFF2E7D5B), Color(0xFFD9772B), Color(0xFF5B6CC9), Color(0xFFB8467A), Color(0xFF2F8FA3),
@@ -122,11 +122,16 @@ object WidgetRefresher {
 
     suspend fun refreshAll(context: Context) {
         val manager = GlanceAppWidgetManager(context)
-        val widget = BoodschappieWidget()
-        runCatching {
-            manager.getGlanceIds(BoodschappieWidget::class.java).forEach { id ->
-                updateAppWidgetState(context, id) { it[KEY_REV] = System.currentTimeMillis() }
-                widget.update(context, id)
+        val pairs: List<Pair<GlanceAppWidget, Class<out GlanceAppWidget>>> = listOf(
+            BoodschappieWidget() to BoodschappieWidget::class.java,
+            TodoWidget() to TodoWidget::class.java,
+        )
+        for ((widget, cls) in pairs) {
+            runCatching {
+                manager.getGlanceIds(cls).forEach { id ->
+                    updateAppWidgetState(context, id) { it[KEY_REV] = System.currentTimeMillis() }
+                    widget.update(context, id)
+                }
             }
         }
     }
@@ -256,7 +261,7 @@ private fun WidgetContent(context: Context, snap: WidgetSnapshot) {
 }
 
 @Composable
-private fun RoundButton(label: String, action: androidx.glance.action.Action) {
+internal fun RoundButton(label: String, action: androidx.glance.action.Action) {
     Box(
         GlanceModifier.size(38.dp).background(cChip).cornerRadius(19.dp).clickable(action),
         contentAlignment = Alignment.Center,

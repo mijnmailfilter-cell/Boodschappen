@@ -41,7 +41,7 @@ private sealed interface ListDialog {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun MainScreen(vm: MainViewModel, onOpenSettings: () -> Unit) {
+fun MainScreen(vm: MainViewModel, mode: String, onMode: (String) -> Unit, onOpenSettings: () -> Unit) {
     val lists by vm.lists.collectAsStateWithLifecycle()
     val items by vm.items.collectAsStateWithLifecycle()
     val history by vm.history.collectAsStateWithLifecycle()
@@ -114,7 +114,7 @@ fun MainScreen(vm: MainViewModel, onOpenSettings: () -> Unit) {
         snackbarHost = { SnackbarHost(snackbar) },
         topBar = {
             TopAppBar(
-                title = { Text("Boodschappie", fontWeight = FontWeight.Bold) },
+                title = { ModeSwitch(mode, onMode) },
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background),
                 actions = {
                     Box {

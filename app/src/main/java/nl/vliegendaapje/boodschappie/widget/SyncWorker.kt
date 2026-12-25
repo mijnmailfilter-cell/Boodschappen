@@ -22,6 +22,7 @@ import com.google.firebase.auth.FirebaseAuth
 import nl.vliegendaapje.boodschappie.MainActivity
 import nl.vliegendaapje.boodschappie.R
 import nl.vliegendaapje.boodschappie.data.Repo
+import nl.vliegendaapje.boodschappie.data.TodoRepo
 import java.util.concurrent.TimeUnit
 
 /**
@@ -33,19 +34,35 @@ class SyncWorker(context: Context, params: WorkerParameters) : CoroutineWorker(c
     override suspend fun doWork(): Result {
         val ctx = applicationContext
         val prefs = ctx.getSharedPreferences("boodschappie", Context.MODE_PRIVATE)
-        val code = prefs.getString("household", null) ?: return Result.success()
         val uid = FirebaseAuth.getInstance().currentUser?.uid ?: return Result.success()
-
-        val items = Repo().fetchItems(code)
         val now = System.currentTimeMillis()
         val since = prefs.getLong(KEY_LAST_SEEN, 0L)
+        val notify = since > 0 && prefs.getBoolean("notify", true)
 
-        if (since > 0 && prefs.getBoolean("notify", true)) {
-            val fresh = items.filter { !it.checked && it.addedAt > since && it.byUid.isNotEmpty() && it.byUid != uid }
-            if (fresh.isNotEmpty()) Notifier.showAdded(ctx, fresh.map { it.byName }, fresh.map { it.name })
+        // boodschappen
+        prefs.getString("household", null)?.let { code ->
+            val items = Repo().fetchItems(code)
+            if (notify) {
+                val fresh = items.filter { !it.checked && it.addedAt > since && it.byUid.isNotEmpty() && it.byUid != uid }
+                if (fresh.isNotEmpty()) Notifier.showAdded(ctx, fresh.map { it.byName }, fresh.map { it.name })
+            }
         }
-        prefs.edit().putLong(KEY_LAST_SEEN, now).apply()
 
+        // to-do's
+        runCatching {
+            val repo = TodoRepo()
+            val lists = repo.fetchLists(uid)
+            if (notify && lists.isNotEmpty()) {
+                val names = lists.associate { it.code to it.name }
+                val fresh = lists.flatMap { repo.fetchItems(it.code) }
+                    .filter { !it.done && it.addedAt > since && it.byUid.isNotEmpty() && it.byUid != uid }
+                if (fresh.isNotEmpty()) {
+                    Notifier.showTodos(ctx, fresh.map { it.byName }, fresh.map { it.title }, fresh.mapNotNull { names[it.listCode] })
+                }
+            }
+        }
+
+        prefs.edit().putLong(KEY_LAST_SEEN, now).apply()
         WidgetRefresher.refreshAll(ctx)
         return Result.success()
     }
@@ -66,6 +83,7 @@ class SyncWorker(context: Context, params: WorkerParameters) : CoroutineWorker(c
             context.getSharedPreferences("boodschappie", Context.MODE_PRIVATE)
                 .edit().putLong(KEY_LAST_SEEN, System.currentTimeMillis()).apply()
             NotificationManagerCompat.from(context).cancel(Notifier.ID_ADDED)
+            NotificationManagerCompat.from(context).cancel(Notifier.ID_TODO)
         }
     }
 }
@@ -73,6 +91,7 @@ class SyncWorker(context: Context, params: WorkerParameters) : CoroutineWorker(c
 object Notifier {
     const val CHANNEL = "toegevoegd"
     const val ID_ADDED = 1
+    const val ID_TODO = 2
 
     fun ensureChannel(context: Context) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
@@ -111,5 +130,35 @@ object Notifier {
             .setAutoCancel(true)
             .build()
         runCatching { NotificationManagerCompat.from(context).notify(ID_ADDED, notification) }
+    }
+
+    fun showTodos(context: Context, who: List<String>, titles: List<String>, lists: List<String>) {
+        if (Build.VERSION.SDK_INT >= 33 &&
+            ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+        ) return
+        ensureChannel(context)
+        val names = who.filter { it.isNotBlank() }.distinct()
+        val person = if (names.isEmpty()) "Iemand" else names.joinToString(" en ")
+        val n = titles.size
+        val where = lists.distinct().let { if (it.size == 1) " op \"${it[0]}\"" else "" }
+        val title = "$person zette $n ${if (n == 1) "taak" else "taken"}$where"
+        val body = titles.distinct().take(6).joinToString(", ") + if (titles.size > 6) ", …" else ""
+        val open = PendingIntent.getActivity(
+            context, 1,
+            Intent(context, MainActivity::class.java)
+                .putExtra(nl.vliegendaapje.boodschappie.EXTRA_MODE, "todo")
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+        )
+        val notification = NotificationCompat.Builder(context, CHANNEL)
+            .setSmallIcon(R.drawable.ic_notification)
+            .setContentTitle(title)
+            .setContentText(body)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(body))
+            .setColor(0xFF2E7D5B.toInt())
+            .setContentIntent(open)
+            .setAutoCancel(true)
+            .build()
+        runCatching { NotificationManagerCompat.from(context).notify(ID_TODO, notification) }
     }
 }
