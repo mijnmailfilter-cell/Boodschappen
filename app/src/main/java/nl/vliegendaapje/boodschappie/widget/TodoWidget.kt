@@ -121,8 +121,8 @@ private fun TodoContent(context: Context, snap: TodoSnapshot) {
     val next = order[(order.indexOf(code) + 1) % order.size]
     val title = if (code == ALL) "Alle to-do's" else snap.lists.firstOrNull { it.code == code }?.name ?: "Alle to-do's"
     val visible = if (code == ALL) snap.items else snap.items.filter { it.listCode == code }
-    val high = visible.filter { !it.done && it.high }.sortedWith(TodoDates.order)
-    val low = visible.filter { !it.done && !it.high }.sortedWith(TodoDates.order)
+    val high = TodoDates.arrange(visible.filter { !it.done && it.high })
+    val low = TodoDates.arrange(visible.filter { !it.done && !it.high })
     val done = visible.filter { it.done }.sortedByDescending { it.doneAt }
     val names = snap.lists.associate { it.code to it.name }
     val showTag = code == ALL && snap.lists.size > 1

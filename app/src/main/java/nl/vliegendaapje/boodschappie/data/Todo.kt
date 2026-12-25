@@ -33,6 +33,8 @@ data class Todo(
     val byUid: String = "",
     val byName: String = "",
     val addedAt: Long = createdAt,
+    /** Eigen volgorde (alleen gebruikt voor taken zonder deadline). */
+    val pos: Double = createdAt.toDouble(),
 ) {
     val initial: String get() = byName.trim().take(1).uppercase()
 }
@@ -62,6 +64,16 @@ object TodoDates {
 
     /** Volgorde binnen een prioriteit: te laat eerst, dan op deadline, zonder deadline achteraan. */
     val order: Comparator<Todo> = compareBy<Todo>({ if (it.due < 0) Long.MAX_VALUE else it.due }, { it.createdAt })
+
+    /**
+     * Volgorde binnen een blok (hoog/laag): eerst taken met een deadline (op datum),
+     * daarna de taken zonder deadline in de volgorde die je zelf hebt geschoven.
+     */
+    fun arrange(list: List<Todo>, override: Map<String, Double> = emptyMap()): List<Todo> {
+        val withDue = list.filter { it.due >= 0 }.sortedWith(compareBy<Todo>({ it.due }, { it.createdAt }))
+        val free = list.filter { it.due < 0 }.sortedWith(compareBy<Todo>({ override[it.id] ?: it.pos }, { it.createdAt }))
+        return withDue + free
+    }
 
     data class Parsed(val title: String, val high: Boolean?, val due: Long?)
 
@@ -166,6 +178,7 @@ class TodoRepo {
             byUid = d.getString("byUid") ?: "",
             byName = d.getString("byName") ?: "",
             addedAt = d.getLong("addedAt") ?: created,
+            pos = d.getDouble("pos") ?: created.toDouble(),
         )
     }
 
@@ -246,12 +259,13 @@ class TodoRepo {
     private fun map(t: Todo): Map<String, Any> = mapOf(
         "title" to t.title, "high" to t.high, "due" to t.due, "done" to t.done, "doneAt" to t.doneAt,
         "createdAt" to t.createdAt, "byUid" to t.byUid, "byName" to t.byName, "addedAt" to t.addedAt,
+        "pos" to t.pos,
     )
 
     fun add(code: String, title: String, high: Boolean, due: Long, byName: String): Todo {
         val ref = items(code).document()
         val now = System.currentTimeMillis()
-        val t = Todo(ref.id, code, title, high, due, false, 0, now, uid() ?: "", byName, now)
+        val t = Todo(ref.id, code, title, high, due, false, 0, now, uid() ?: "", byName, now, now.toDouble())
         ref.set(map(t)).report()
         return t
     }
@@ -265,6 +279,17 @@ class TodoRepo {
             todos.chunked(400).forEach { chunk ->
                 val b = db.batch()
                 chunk.forEach { b.set(items(code).document(it.id), map(it)) }
+                b.commit().report()
+            }
+        }
+    }
+
+    /** Nieuwe volgorde opslaan (per lijst één batch). */
+    fun setPositions(list: List<Todo>, positions: Map<String, Double>) {
+        list.groupBy { it.listCode }.forEach { (code, todos) ->
+            todos.chunked(400).forEach { chunk ->
+                val b = db.batch()
+                chunk.forEach { t -> positions[t.id]?.let { b.update(items(code).document(t.id), "pos", it) } }
                 b.commit().report()
             }
         }

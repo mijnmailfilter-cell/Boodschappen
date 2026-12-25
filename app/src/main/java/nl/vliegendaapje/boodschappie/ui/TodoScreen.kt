@@ -22,6 +22,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Share
@@ -31,6 +32,13 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
+import sh.calvin.reorderable.ReorderableItem
+import sh.calvin.reorderable.rememberReorderableLazyListState
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.platform.LocalContext
@@ -121,8 +129,32 @@ fun TodoScreen(vm: TodoViewModel, mode: String, onMode: (String) -> Unit, onOpen
     val target = if (selected != ALL) selected else addTarget?.takeIf { t -> lists.any { it.code == t } } ?: lists.firstOrNull()?.code
 
     val visible = if (selected == ALL) items else items.filter { it.listCode == selected }
-    val high = visible.filter { !it.done && it.high }.sortedWith(TodoDates.order)
-    val low = visible.filter { !it.done && !it.high }.sortedWith(TodoDates.order)
+    // tijdelijke volgorde tijdens het slepen (tot de server de nieuwe volgorde terugmeldt)
+    val override = remember { mutableStateMapOf<String, Double>() }
+    var dragging by remember { mutableStateOf(false) }
+    LaunchedEffect(items) { if (!dragging) override.clear() }
+    val high = TodoDates.arrange(visible.filter { !it.done && it.high }, override)
+    val low = TodoDates.arrange(visible.filter { !it.done && !it.high }, override)
+    val highState = rememberUpdatedState(high)
+    val lowState = rememberUpdatedState(low)
+    val haptic = LocalHapticFeedback.current
+    val listState = rememberLazyListState()
+    val reorder = rememberReorderableLazyListState(listState) { from, to ->
+        val fromId = from.key as? String ?: return@rememberReorderableLazyListState
+        val toId = to.key as? String ?: return@rememberReorderableLazyListState
+        val section = listOf(highState.value, lowState.value).firstOrNull { sec -> sec.any { it.id == fromId } }
+            ?: return@rememberReorderableLazyListState
+        val free = section.filter { it.due < 0 }
+        val fi = free.indexOfFirst { it.id == fromId }
+        val ti = free.indexOfFirst { it.id == toId }
+        if (fi < 0 || ti < 0) return@rememberReorderableLazyListState
+        val moved = free.toMutableList().apply { add(ti, removeAt(fi)) }
+        moved.forEachIndexed { i, t -> override[t.id] = i.toDouble() }
+    }
+    fun persistOrder(t: Todo) {
+        val section = if (t.high) highState.value else lowState.value
+        vm.saveOrder(section.filter { it.due < 0 })
+    }
     val done = visible.filter { it.done }.sortedByDescending { it.doneAt }
     val showTag = selected == ALL && lists.size > 1
 
@@ -238,6 +270,7 @@ fun TodoScreen(vm: TodoViewModel, mode: String, onMode: (String) -> Unit, onOpen
             }
 
             LazyColumn(
+                state = listState,
                 modifier = Modifier.fillMaxSize(),
                 contentPadding = PaddingValues(start = 12.dp, end = 12.dp, bottom = 20.dp),
                 verticalArrangement = Arrangement.spacedBy(2.dp),
@@ -248,15 +281,30 @@ fun TodoScreen(vm: TodoViewModel, mode: String, onMode: (String) -> Unit, onOpen
                         SectionHeader(title, list.size, accent, Modifier.animateItem())
                     }
                     itemsIndexed(list, key = { _, t -> t.id }) { i, t ->
-                        TodoSwipeRow(
-                            todo = t,
-                            listName = if (showTag) names[t.listCode] else null,
-                            shape = groupShape(i, list.size),
-                            onToggle = { vm.toggle(t) },
-                            onEdit = { editing = t },
-                            onDelete = { deleteWithUndo(t) },
-                            modifier = Modifier.animateItem(),
-                        )
+                        ReorderableItem(reorder, key = t.id, enabled = t.due < 0) { isDragging ->
+                            val elevation by animateDpAsState(if (isDragging) 10.dp else 0.dp, label = "drag")
+                            val shape = groupShape(i, list.size)
+                            val handle = if (t.due < 0) Modifier.draggableHandle(
+                                onDragStarted = {
+                                    dragging = true
+                                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                },
+                                onDragStopped = {
+                                    dragging = false
+                                    persistOrder(t)
+                                },
+                            ) else null
+                            TodoSwipeRow(
+                                todo = t,
+                                listName = if (showTag) names[t.listCode] else null,
+                                shape = shape,
+                                onToggle = { vm.toggle(t) },
+                                onEdit = { editing = t },
+                                onDelete = { deleteWithUndo(t) },
+                                handle = handle,
+                                modifier = Modifier.shadow(elevation, shape),
+                            )
+                        }
                     }
                 }
                 section("h_high", "🔥  Hoge prioriteit", high, true)
@@ -413,6 +461,7 @@ private fun TodoSwipeRow(
     onEdit: () -> Unit,
     onDelete: () -> Unit,
     modifier: Modifier = Modifier,
+    handle: Modifier? = null,
 ) {
     val currentDelete by rememberUpdatedState(onDelete)
     val state = rememberSwipeToDismissBoxState(
@@ -428,12 +477,12 @@ private fun TodoSwipeRow(
                 contentAlignment = Alignment.CenterEnd,
             ) { Icon(Icons.Filled.Delete, "Verwijderen", tint = MaterialTheme.colorScheme.onErrorContainer) }
         },
-    ) { TodoRow(todo, listName, shape, onToggle, onEdit) }
+    ) { TodoRow(todo, listName, shape, onToggle, onEdit, handle) }
 }
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun TodoRow(todo: Todo, listName: String?, shape: Shape, onToggle: () -> Unit, onEdit: () -> Unit) {
+private fun TodoRow(todo: Todo, listName: String?, shape: Shape, onToggle: () -> Unit, onEdit: () -> Unit, handle: Modifier? = null) {
     val cs = MaterialTheme.colorScheme
     val overdue = TodoDates.overdue(todo)
     val today = TodoDates.dueToday(todo)
@@ -485,6 +534,15 @@ private fun TodoRow(todo: Todo, listName: String?, shape: Shape, onToggle: () ->
             if (todo.initial.isNotEmpty()) {
                 Spacer(Modifier.width(8.dp))
                 InitialBubble(todo.initial, todo.byName, faded = todo.done)
+            }
+            if (handle != null) {
+                Spacer(Modifier.width(4.dp))
+                Icon(
+                    Icons.Filled.Menu,
+                    contentDescription = "Verschuiven",
+                    tint = cs.onSurfaceVariant.copy(alpha = 0.7f),
+                    modifier = handle.size(40.dp).padding(8.dp),
+                )
             }
         }
     }

@@ -192,6 +192,12 @@ class TodoViewModel(app: Application) : AndroidViewModel(app) {
             if (skipped > 0) " ($skipped stond${if (skipped == 1) "" else "en"} er al op)" else ""
     }
 
+    /** Na het schuiven: de nieuwe volgorde van een blok opslaan. */
+    fun saveOrder(ordered: List<Todo>) {
+        if (ordered.isEmpty()) return
+        repo.setPositions(ordered, ordered.mapIndexed { i, t -> t.id to i.toDouble() }.toMap())
+    }
+
     fun toggle(t: Todo) {
         repo.update(t.listCode, t.id, mapOf("done" to !t.done, "doneAt" to System.currentTimeMillis()))
     }
