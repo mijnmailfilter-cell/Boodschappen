@@ -665,7 +665,7 @@ fun shareTodoList(context: Context, list: TodoList) {
     val pretty = Codes.pretty(list.code)
     val send = Intent(Intent.ACTION_SEND).apply {
         type = "text/plain"
-        putExtra(Intent.EXTRA_TEXT, "Doe mee met mijn to-do-lijst \"${list.name}\" in Boodschappie! Kies bij To-do \"Meedoen met een code\" en vul in: $pretty")
+        putExtra(Intent.EXTRA_TEXT, "Doe mee met mijn to-do-lijst \"${list.name}\" in de app Lijstjes! Kies bij To-do \"Meedoen met een code\" en vul in: $pretty")
     }
     context.startActivity(Intent.createChooser(send, "Code delen"))
 }
@@ -681,7 +681,7 @@ private fun ShareDialog(list: TodoList, context: Context, onDismiss: () -> Unit)
         title = { Text("\"${list.name}\" delen") },
         text = {
             Column {
-                Text("Wie mee wil doen, kiest in Boodschappie bij To-do \"Meedoen met een code\" en vult in:")
+                Text("Wie mee wil doen, kiest in Lijstjes bij To-do \"Meedoen met een code\" en vult in:")
                 Spacer(Modifier.height(12.dp))
                 Text(pretty, fontFamily = FontFamily.Monospace, fontSize = 30.sp, fontWeight = FontWeight.Bold, letterSpacing = 3.sp)
                 Spacer(Modifier.height(8.dp))

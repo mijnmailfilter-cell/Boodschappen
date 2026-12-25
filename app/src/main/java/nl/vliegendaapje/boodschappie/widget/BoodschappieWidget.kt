@@ -210,7 +210,7 @@ private fun WidgetContent(context: Context, snap: WidgetSnapshot) {
         }
 
         when {
-            !snap.linked -> Message("Open Boodschappie om te koppelen", actionStartActivity<MainActivity>())
+            !snap.linked -> Message("Open Lijstjes om te koppelen", actionStartActivity<MainActivity>())
             visible.isEmpty() -> Message("Niks op de lijst 🎉\nTik op ＋ of 🎤 om iets toe te voegen.", null)
             else -> LazyColumn(GlanceModifier.fillMaxWidth().defaultWeight()) {
                 groups.forEach { (cat, list) ->

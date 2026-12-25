@@ -18,7 +18,7 @@
         android:allowBackup="true"
         android:icon="@mipmap/ic_launcher"
         android:roundIcon="@mipmap/ic_launcher"
-        android:label="Boodschappie"
+        android:label="Lijstjes"
         android:supportsRtl="true"
         android:theme="@style/Theme.Boodschappie">
         <activity
@@ -52,7 +52,7 @@
         <receiver
             android:name=".widget.TodoWidgetReceiver"
             android:exported="true"
-            android:label="Boodschappie To-do">
+            android:label="Lijstjes · To-do">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
             </intent-filter>
@@ -64,7 +64,7 @@
         <receiver
             android:name=".widget.BoodschappieWidgetReceiver"
             android:exported="true"
-            android:label="Boodschappie">
+            android:label="Lijstjes · Boodschappen">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
             </intent-filter>

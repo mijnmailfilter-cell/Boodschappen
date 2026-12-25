@@ -156,7 +156,7 @@ private fun TodoContent(context: Context, snap: TodoSnapshot) {
 
         when {
             !snap.linked || snap.lists.isEmpty() ->
-                CenterText("Nog geen to-do-lijst.\nOpen Boodschappie → To-do om er een te maken of mee te doen.", open)
+                CenterText("Nog geen to-do-lijst.\nOpen Lijstjes → To-do om er een te maken of mee te doen.", open)
             visible.isEmpty() -> CenterText("Niks te doen 🎉\nTik op ＋ of 🎤 om een taak toe te voegen.", null)
             else -> LazyColumn(GlanceModifier.fillMaxWidth().defaultWeight()) {
                 if (high.isNotEmpty()) {

@@ -1,4 +1,4 @@
-# Boodschappie
+# Lijstjes (voorheen Boodschappie)
 
 Gedeelde boodschappenlijst voor Android. Meerdere lijsten + "Alles", indeling per categorie,
 slimme suggesties tijdens het typen, aantallen en grammen, live gesynchroniseerd via Firebase.

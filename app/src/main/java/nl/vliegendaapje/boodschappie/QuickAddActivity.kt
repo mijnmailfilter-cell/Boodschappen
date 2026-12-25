@@ -170,7 +170,7 @@ private fun QuickAddScreen(startVoice: Boolean, listId: String?, onClose: () -> 
                 }
 
                 if (household == null) {
-                    Text("Open eerst Boodschappie en koppel een lijst.", modifier = Modifier.padding(vertical = 12.dp))
+                    Text("Open eerst Lijstjes en koppel een lijst.", modifier = Modifier.padding(vertical = 12.dp))
                     return@Column
                 }
 

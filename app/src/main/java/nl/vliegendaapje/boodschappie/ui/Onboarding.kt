@@ -47,14 +47,14 @@ fun OnboardingScreen(vm: MainViewModel) {
             Text("🛒", fontSize = 72.sp)
             Spacer(Modifier.height(12.dp))
             Text(
-                "Boodschappie",
+                "Lijstjes",
                 style = MaterialTheme.typography.displaySmall,
                 fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.primary,
             )
             Spacer(Modifier.height(8.dp))
             Text(
-                "Samen één boodschappenlijst. Wat de een toevoegt, ziet de ander meteen.",
+                "Samen boodschappen- en to-do-lijstjes. Wat de een toevoegt, ziet de ander meteen.",
                 textAlign = TextAlign.Center,
                 style = MaterialTheme.typography.bodyLarge,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,

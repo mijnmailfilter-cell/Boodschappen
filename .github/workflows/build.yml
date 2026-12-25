@@ -60,6 +60,6 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           tag_name: build-${{ github.run_number }}
-          name: Boodschappie 1.0.${{ github.run_number }}
+          name: Lijstjes 1.0.${{ github.run_number }}
           files: Boodschappie.apk
           make_latest: true

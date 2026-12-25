@@ -67,53 +67,46 @@ fun SettingsScreen(vm: MainViewModel, todoVm: TodoViewModel, code: String, onBac
                 .verticalScroll(rememberScrollState())
                 .padding(16.dp),
         ) {
+            Text("🛒  Boodschappen", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+            Spacer(Modifier.height(4.dp))
+            Text(
+                "Alle boodschappenlijsten delen één code. Wie mee wil doen, kiest bij het openen van de app \"Ik heb een code\".",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Spacer(Modifier.height(8.dp))
             Card(
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer),
-                shape = MaterialTheme.shapes.extraLarge,
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLowest),
+                shape = MaterialTheme.shapes.large,
                 modifier = Modifier.fillMaxWidth(),
             ) {
-                Column(Modifier.padding(20.dp)) {
-                    Text("🛒  Koppelcode boodschappen", style = MaterialTheme.typography.labelLarge)
-                    Spacer(Modifier.height(6.dp))
-                    Text(
-                        pretty,
-                        fontFamily = FontFamily.Monospace,
-                        fontSize = 34.sp,
-                        fontWeight = FontWeight.Bold,
-                        letterSpacing = 3.sp,
-                    )
-                    Spacer(Modifier.height(8.dp))
-                    Text(
-                        "Wie mee wil doen installeert de app, kiest \"Ik heb een code\" en vult deze code in.",
-                        style = MaterialTheme.typography.bodyMedium,
-                    )
-                    Spacer(Modifier.height(14.dp))
-                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Button(onClick = {
-                            val send = Intent(Intent.ACTION_SEND).apply {
-                                type = "text/plain"
-                                putExtra(
-                                    Intent.EXTRA_TEXT,
-                                    "Doe mee met onze boodschappenlijst in Boodschappie! Kies \"Ik heb een code\" en vul in: $pretty",
-                                )
-                            }
-                            context.startActivity(Intent.createChooser(send, "Code delen"))
-                        }) {
-                            Icon(Icons.Filled.Share, null, Modifier.size(18.dp))
-                            Spacer(Modifier.width(8.dp))
-                            Text("Delen")
+                ListItem(
+                    headlineContent = { Text("Koppelcode") },
+                    supportingContent = { Text(pretty, fontFamily = FontFamily.Monospace) },
+                    trailingContent = {
+                        Row {
+                            IconButton(onClick = {
+                                clipboard.setText(AnnotatedString(pretty))
+                                Toast.makeText(context, "Code gekopieerd", Toast.LENGTH_SHORT).show()
+                            }) { Text("📋") }
+                            IconButton(onClick = {
+                                val send = Intent(Intent.ACTION_SEND).apply {
+                                    type = "text/plain"
+                                    putExtra(
+                                        Intent.EXTRA_TEXT,
+                                        "Doe mee met onze boodschappenlijst in de app Lijstjes! Kies \"Ik heb een code\" en vul in: $pretty",
+                                    )
+                                }
+                                context.startActivity(Intent.createChooser(send, "Code delen"))
+                            }) { Icon(Icons.Filled.Share, "Delen") }
                         }
-                        OutlinedButton(onClick = {
-                            clipboard.setText(AnnotatedString(pretty))
-                            Toast.makeText(context, "Code gekopieerd", Toast.LENGTH_SHORT).show()
-                        }) { Text("Kopiëren") }
-                    }
-                }
+                    },
+                    colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surfaceContainerLowest),
+                )
             }
-
-            Spacer(Modifier.height(28.dp))
-            Text("Lijsten", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-            Spacer(Modifier.height(8.dp))
+            Spacer(Modifier.height(12.dp))
+            Text("Boodschappenlijsten", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Spacer(Modifier.height(6.dp))
             Card(
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLowest),
                 shape = MaterialTheme.shapes.large,
@@ -214,7 +207,7 @@ fun SettingsScreen(vm: MainViewModel, todoVm: TodoViewModel, code: String, onBac
                     "• Houd een product vast (of tik op het aantal) om het aan te passen of een andere categorie te kiezen. De app onthoudt dat voor de volgende keer.\n" +
                     "• Veeg naar links om te verwijderen.\n" +
                     "• Tik op 🎤 en zeg bijv. \"melk, drie bananen en een pond gehakt\".\n" +
-                    "• Widget: houd je beginscherm ingedrukt → Widgets → Boodschappie. Tik op de lijstnaam in de widget om van lijst te wisselen.\n" +
+                    "• Widget: houd je beginscherm ingedrukt → Widgets → Lijstjes (er is er één voor boodschappen en één voor to-do's). Tik op de lijstnaam in de widget om van lijst te wisselen.\n" +
                     "• Werkt ook zonder bereik in de winkel; alles synchroniseert zodra je weer verbinding hebt.",
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -229,7 +222,7 @@ fun SettingsScreen(vm: MainViewModel, todoVm: TodoViewModel, code: String, onBac
 
             Spacer(Modifier.height(16.dp))
             Text(
-                "Boodschappie $version",
+                "Lijstjes $version",
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
