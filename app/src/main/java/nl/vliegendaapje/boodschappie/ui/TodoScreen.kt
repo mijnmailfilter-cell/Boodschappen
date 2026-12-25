@@ -67,13 +67,13 @@ fun ModeSwitch(mode: String, onMode: (String) -> Unit) {
             onClick = { onMode(MODE_SHOP) },
             shape = SegmentedButtonDefaults.itemShape(index = 0, count = 2),
             icon = {},
-        ) { Text("🛒 Boodschappen", maxLines = 1) }
+        ) { Text("🛒 Boodschappen", maxLines = 1, softWrap = false, style = MaterialTheme.typography.labelLarge) }
         SegmentedButton(
             selected = mode == MODE_TODO,
             onClick = { onMode(MODE_TODO) },
             shape = SegmentedButtonDefaults.itemShape(index = 1, count = 2),
             icon = {},
-        ) { Text("✅ To-do", maxLines = 1) }
+        ) { Text("✅ To-do", maxLines = 1, softWrap = false, style = MaterialTheme.typography.labelLarge) }
     }
 }
 
@@ -149,15 +149,6 @@ fun TodoScreen(vm: TodoViewModel, mode: String, onMode: (String) -> Unit, onOpen
                 title = { ModeSwitch(mode, onMode) },
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background),
                 actions = {
-                    if (lists.isNotEmpty()) {
-                        IconButton(onClick = {
-                            dialog = when {
-                                selectedList != null -> TodoDialog.Share(selectedList)
-                                lists.size == 1 -> TodoDialog.Share(lists[0])
-                                else -> TodoDialog.ShareChooser
-                            }
-                        }) { Icon(Icons.Filled.Share, "Lijst delen") }
-                    }
                     Box {
                         IconButton(onClick = { menuOpen = true }) { Icon(Icons.Filled.MoreVert, "Menu") }
                         DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
